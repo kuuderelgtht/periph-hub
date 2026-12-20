@@ -942,6 +942,7 @@ function profileDefaults(key){
     return {
       actuation:1.2, rapidTrigger:true, rtSens:0.4, polling:8000,
       color:'#10B981', brightness:80, effect:'wave',
+      nkro:true, winLock:false, wasdSwitch:false, macSwitch:false, rgbArea:0, gameMode:0,
       battery:100, charging:false, batStatus:'Питание по кабелю USB', source:'USB-C', updated:null, wired:true
     };
   }
@@ -3575,6 +3576,41 @@ async function kbSaveLighting(t){
   await kbRequest(t, [0x03, 0x96, 0x12], {label: 'SaveLamplight(0x12)', timeout: 1500});
 }
 
+// Переключатели прошивки: feature 0x11 (nkro/win_lock/wasd/mac/rgb_area) и Game Mode 0x1E.
+// Чтение — [02 96 11] / [02 96 1E], запись — [03 96 11 …] / [03 96 1E …] (проверено на железе).
+async function kbWriteFeature(t){
+  if(!isHidOpen(t) || t.kind !== 'ff60') return;
+  const d = S.devices.kb;
+  const f = [0x03, 0x96, 0x11, d.rgbArea || 0, d.wasdSwitch ? 1 : 0, d.macSwitch ? 1 : 0, d.winLock ? 1 : 0, d.nkro ? 1 : 0];
+  try{
+    const r = await kbRequest(t, f, {label:'SetFeature(0x11)', timeout:1200});
+    if(t.state) t.state.feature = { rgbArea:r[3] || 0, wasdSwitch:r[4] || 0, macSwitch:r[5] || 0, winLock:r[6] || 0, nkro:r[7] || 0 };
+    log('info', 'MAD68 Feature ← nkro=' + (d.nkro ? 1 : 0) + ' · win_lock=' + (d.winLock ? 1 : 0) + ' · wasd=' + (d.wasdSwitch ? 1 : 0) + ' · mac=' + (d.macSwitch ? 1 : 0));
+  }catch(e){
+    log('warn', 'MAD68 SetFeature: ' + (e.message || e));
+    toast('Клавиатура не приняла переключатель', e.message || 'нет ответа FF60', true);
+  }
+}
+
+async function kbWriteGameMode(t){
+  if(!isHidOpen(t) || t.kind !== 'ff60') return;
+  const mode = S.devices.kb.gameMode ? 1 : 0;
+  try{
+    await kbRequest(t, [0x03, 0x96, 0x1E, mode], {label:'SetGameMode(0x1E)', timeout:1200});
+    if(t.state) t.state.gameMode = mode;
+    log('info', 'MAD68 GameMode ← ' + mode);
+  }catch(e){
+    log('warn', 'MAD68 SetGameMode: ' + (e.message || e));
+    toast('Клавиатура не приняла Game Mode', e.message || 'нет ответа FF60', true);
+  }
+}
+
+function kbTog(prop, title, desc){
+  const d = S.devices.kb;
+  return '<div class="tog"><div><div class="tt">' + title + '</div><div class="td">' + desc + '</div></div>' +
+    '<label class="switch"><input type="checkbox" data-kbfeat="' + prop + '"' + (d[prop] ? ' checked' : '') + '><i></i></label></div>';
+}
+
 function applyKbStateFromHardware(t){
   const st = t.state, d = S.devices.kb;
   let changed = false;
@@ -3596,6 +3632,15 @@ function applyKbStateFromHardware(t){
     d.rtSens = clamp(Math.round((st.rt[0].rel / 100) * 20) / 20, 0.05, 1.5);
     changed = true;
   }
+  if(st.feature){
+    d.rgbArea = st.feature.rgbArea || 0;
+    d.wasdSwitch = !!st.feature.wasdSwitch;
+    d.macSwitch = !!st.feature.macSwitch;
+    d.winLock = !!st.feature.winLock;
+    d.nkro = !!st.feature.nkro;
+    changed = true;
+  }
+  if(st.gameMode != null){ d.gameMode = st.gameMode; changed = true; }
   if(changed){ try{ saveState(); }catch(e){} }
   if(S.active === 'kb'){ updateKbUI(); applyKbSkin(); }
 }
@@ -3756,6 +3801,9 @@ function updateKbUI(){
     if(el.type === 'range'){ if(String(el.value) !== String(d[prop])) el.value = String(d[prop]); }
     else if(el.type === 'checkbox'){ el.checked = !!d[prop]; }
   });
+  $$('[data-kbfeat]').forEach(el => { el.checked = !!d[el.dataset.kbfeat]; });
+  const gmEl = document.querySelector('[data-kbgame]');
+  if(gmEl) gmEl.checked = !!d.gameMode;
   let stTxt;
   if(!on) stTxt = 'FF60 не подключён — значения сохраняются в профиле браузера. Нажмите «Подключить USBHID» и выберите интерфейс MAD68 HE (FF60 · usage 0061).';
   else if(st.probing || !st.ready) stTxt = 'FF60 онлайн · читаю прошивку, подсветку и таблицы 75 клавиш…';
@@ -3825,6 +3873,16 @@ function viewKeyboard(){
         '</div>' +
         '<p class="sub" style="margin-top:10px">Эффекты: Выкл → 0, Статика → 2 (Monochromatic Constant), Дыхание → 6, Волна → 7 (Ribbon fluttering 1), Радуга → 13 (Spectrum Cycle). Запись идёт в железо сразу; во флеш — кнопкой «Применить и сохранить» (SaveLamplight 0x12).</p>' +
         '<div class="sub" id="kbLightState" style="margin-top:8px"></div>' +
+      '</section>' +
+      '<section class="card">' +
+        '<div class="card-title"><span class="dot"></span>Переключатели прошивки<span class="r">0x11 · 0x1E</span></div>' +
+        kbTog('nkro', 'NKRO', 'Все нажатия сразу (N-Key Rollover)') +
+        kbTog('winLock', 'Win Lock', 'Блокировка клавиши Windows') +
+        kbTog('wasdSwitch', 'WASD ↔ стрелки', 'Меняет местами WASD и стрелки') +
+        kbTog('macSwitch', 'Mac-раскладка', 'Перестановка Cmd / Alt') +
+        '<div class="tog" style="margin-top:10px"><div><div class="tt">Game Mode</div><div class="td">Отключает Win в игре</div></div>' +
+          '<label class="switch"><input type="checkbox" data-kbgame' + (d.gameMode ? ' checked' : '') + '><i></i></label></div>' +
+        '<p class="sub" style="margin-top:10px">Значения читаются из клавиатуры при подключении и пишутся обратно кадрами <span class="mono">03 96 11 …</span> и <span class="mono">03 96 1E …</span></p>' +
       '</section>' +
       '<section class="card">' +
         '<div class="card-title"><span class="dot"></span>Протокол и питание<span class="r" id="kbFwVer">—</span></div>' +
@@ -5256,6 +5314,23 @@ document.addEventListener('change', ev => {
     toast('Rapid Trigger', d.rapidTrigger ? 'включён · ' + fmtMm(d.rtSens) : 'выключен');
     log('info', 'Rapid Trigger: ' + (d.rapidTrigger ? 'ON' : 'OFF') + (hidConnected('kb') ? ' → пишу во все 75 клавиш' : ' (только профиль)'));
     if(hidConnected('kb')) kbPushRt(0);
+    return;
+  }
+
+  if(t.matches('[data-kbfeat]')){
+    const d = S.devices.kb;
+    d[t.dataset.kbfeat] = !!t.checked;
+    markDirty();
+    log('info', 'Переключатель прошивки ' + t.dataset.kbfeat + ': ' + (t.checked ? 'ON' : 'OFF') + (hidConnected('kb') ? ' → 0x11' : ' (только профиль)'));
+    if(hidConnected('kb')) kbWriteFeature(transports.kb);
+    return;
+  }
+
+  if(t.matches('[data-kbgame]')){
+    S.devices.kb.gameMode = t.checked ? 1 : 0;
+    markDirty();
+    if(hidConnected('kb')) kbWriteGameMode(transports.kb);
+    else toast('Game Mode сохранён в профиле', 'Клавиатура не подключена по FF60');
     return;
   }
 
