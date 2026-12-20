@@ -899,6 +899,9 @@ const DEVICES = {
   }
 };
 const ORDER = ['mouse', 'kb', 'hs'];
+// Имена, проверенные чтением с самого устройства (HID++ Device Name 0x0005):
+// для C547 ресивер отдал «PRO X SUPERLIGHT 2 SE» по смещениям 0 и 16.
+const VERIFIED_NAMES = { '046D:C547':'PRO X SUPERLIGHT 2 SE' };
 // Любое HID-устройство, кроме трёх выше, получает собственную запись здесь:
 // DEVICES[ключ] заполняется при подключении, чтобы остальной код (боковая
 // панель, заряд, диагностика) работал с ним так же, как со встроенными.
@@ -1090,6 +1093,8 @@ function ensureDeviceState(key){
     d.source = '—'; d.updated = null;
   }
   S.devices[key] = d;
+  const vp = hex4(DEVICES[key].vid) + ':' + hex4(DEVICES[key].pid);
+  if(VERIFIED_NAMES[vp] && !DEVICES[key].fullName) DEVICES[key].fullName = VERIFIED_NAMES[vp];
   learnDevice(key);
   return d;
 }
@@ -4322,7 +4327,10 @@ function deviceKind(k){
   // а «ресивер» без мышиных коллекций не должен выглядеть как наушники.
   if(has(0x01, 0x02)) return 'mouse';
   if(has(0x01, 0x06) || has(0x01, 0x07)) return 'kb';
-  if(/receiver|донгл|dongle|usb/.test(nm)) return 'generic';
+  if(/receiver|донгл|dongle|usb/i.test(nm)) return 'generic';
+  if(/mouse|мышь/i.test(nm)) return 'mouse';
+  if(/keyboard|клавиатур/i.test(nm)) return 'kb';
+  if(/headset|наушник/i.test(nm)) return 'hs';
   if(has(0x0C) || has(0x0B)) return 'hs';
   return 'generic';
 }
