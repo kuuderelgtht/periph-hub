@@ -4070,7 +4070,28 @@ function eqCard(d){
   '</section>';
 }
 
+// Компактная страница наушников: только заряд и громкость.
 function viewHeadset(){
+  const d = S.devices.hs;
+  return '<div class="vhead">' +
+      '<span class="vhead-art">' + deviceArt('hs') + '</span>' +
+      '<div><h2>' + esc(deviceTitle('hs')) + '</h2><p>' + vendorLabel(DEVICES.hs) + ' · Наушники · заряд и громкость</p></div>' +
+      '<div class="chips"><span class="chip">' + hex4(DEVICES.hs.vid) + ' : ' + hex4(DEVICES.hs.pid) + '</span>' + devChip('hs') + '</div>' +
+    '</div>' +
+    '<div class="k-grid" style="grid-template-columns:1fr 1fr">' +
+      batteryCard('hs') +
+      '<section class="card">' +
+        '<div class="card-title"><span class="dot"></span>Громкость<span class="r" id="volOut">' + (d.muted ? 'MUTE' : d.volume + '%') + '</span></div>' +
+        '<div class="row between"><span class="sub">Уровень звука</span><output class="range-out" id="volVal">' + (d.muted ? 'MUTE' : d.volume + '%') + '</output></div>' +
+        '<input type="range" min="0" max="100" step="1" value="' + d.volume + '" data-hs="volume" aria-label="Громкость">' +
+        '<div class="tog" style="margin-top:12px"><div><div class="tt">Выключить звук</div><div class="td">Mute</div></div>' +
+          '<button class="btn sm' + (d.muted ? ' primary' : '') + '" data-act="mute">' + (d.muted ? 'Включить' : 'Выключить') + '</button></div>' +
+        '<p class="sub" style="margin-top:10px">Громкость работает только для звука в браузере (WebAudio-тест): протокол наушников не позволяет менять громкость через WebHID. Заряд читается с устройства по HID++.</p>' +
+      '</section>' +
+    '</div>';
+}
+
+function viewHeadsetFull(){
   const d = S.devices.hs;
   const volTxt = d.muted ? 'MUTE' : d.volume + '%';
   return '<div class="vhead">' +
