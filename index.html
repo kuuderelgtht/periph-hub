@@ -3051,8 +3051,7 @@ function viewMouse(){
   if(!MOUSE_TABS.includes(mouseTab)) mouseTab = 'overview';
   let body = '';
   if(mouseTab === 'overview'){
-    body = '<div class="k-grid" style="grid-template-columns:1fr 1fr">' + batteryCard('mouse') + mouseSummaryCard(d) + '</div>' +
-      '<div style="margin-top:16px">' + dpiCard(d) + '</div>';
+    body = '<div class="k-grid" style="grid-template-columns:1fr 1fr">' + batteryCard('mouse') + mouseSummaryCard(d) + '</div>';
   } else if(mouseTab === 'perf'){
     body = '<div class="k-grid" style="grid-template-columns:1fr 1fr">' + dpiCard(d) + pollingCard(d) + '</div>' +
       '<div style="margin-top:16px">' + togglesCard(d) + '</div>';
