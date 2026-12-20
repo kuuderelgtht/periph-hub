@@ -715,6 +715,19 @@ input[type="range"]::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(0,229,255,.1
 .home-nav{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid transparent;background:transparent;color:#A9B5C6;font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .home-nav:hover{background:rgba(255,255,255,.03);color:#DDE4EF}
 .home-nav.a{background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.3);color:#D9FBFF}
+
+/* вкладки на странице мыши */
+.mtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.mtabs button{padding:9px 13px;border-radius:11px;border:1px solid transparent;background:transparent;color:#8B97AA;font:600 11px/1 var(--sans);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.mtabs button:hover{background:rgba(255,255,255,.03);color:#DDE4EF}
+.mtabs button.a{background:rgba(0,229,255,.10);border-color:rgba(0,229,255,.45);color:#D9FBFF;box-shadow:0 0 18px rgba(0,229,255,.10)}
+.sum3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sum{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02)}
+.sum span{font:600 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#7F8BA1}
+.sum b{font:600 22px/1 var(--sans);color:#E9EDF4}
+.sum b i{font:500 10px/1 var(--mono);font-style:normal;color:#7C889C;margin-left:4px}
+.sum small{font-size:10px;color:#6E7B90}
+@media (max-width:900px){ .sum3{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -3007,32 +3020,76 @@ function togglesCard(d){
   '</section>';
 }
 
+const MOUSE_TABS = ['overview','perf','buttons','extra','profiles'];
+let mouseTab = 'overview';
+
+function mouseTabBar(){
+  const names = { overview:'Обзор', perf:'Производительность', buttons:'Кнопки', extra:'Дополнительно', profiles:'Профили' };
+  return '<div class="mtabs">' + MOUSE_TABS.map(k =>
+    '<button data-mtab="' + k + '" class="' + (mouseTab === k ? 'a' : '') + '">' + names[k] + '</button>').join('') + '</div>';
+}
+
+function sumItem(label, val, unit, sub){
+  return '<div class="sum"><span>' + label + '</span><b>' + val + '<i>' + unit + '</i></b><small>' + esc(sub || '') + '</small></div>';
+}
+
+function mouseSummaryCard(d){
+  const t = transports.mouse;
+  const caps = t && t.caps && t.caps.ready ? t.caps : null;
+  return '<section class="card">' +
+    '<div class="card-title"><span class="dot"></span>Текущая настройка<span class="r">' + (caps ? 'прочитано с устройства' : 'профиль браузера') + '</span></div>' +
+    '<div class="sum3">' +
+      sumItem('Чувствительность', d.dpi[d.activeDpi], 'DPI', 'P' + (d.activeDpi + 1) + ' из 5') +
+      sumItem('Частота опроса', d.polling, 'Гц', caps && caps.rates.length ? 'до ' + Math.max.apply(null, caps.rates) + ' Гц' : 'HID++') +
+      sumItem('Батарея', d.battery == null ? '—' : d.battery, '%', d.charging ? 'Заряжается' : (d.batStatus || 'нет данных')) +
+    '</div></section>';
+}
+
 function viewMouse(){
   const d = S.devices.mouse;
-  const p = d.dpi[d.activeDpi];
+  if(!MOUSE_TABS.includes(mouseTab)) mouseTab = 'overview';
+  let body = '';
+  if(mouseTab === 'overview'){
+    body = '<div class="k-grid" style="grid-template-columns:1fr 1fr">' + batteryCard('mouse') + mouseSummaryCard(d) + '</div>' +
+      '<div style="margin-top:16px">' + dpiCard(d) + '</div>';
+  } else if(mouseTab === 'perf'){
+    body = '<div class="k-grid" style="grid-template-columns:1fr 1fr">' + dpiCard(d) + pollingCard(d) + '</div>' +
+      '<div style="margin-top:16px">' + togglesCard(d) + '</div>';
+  } else if(mouseTab === 'buttons'){
+    body = '<section class="card">' +
+      '<div class="card-title"><span class="dot"></span>Назначение кнопок<span class="r">протокол не опубликован</span></div>' +
+      '<p class="sub">Переназначение кнопок и макросы этой мыши через WebHID недоступны: Logitech не публикует команды записи этих настроек, а HID++ не отдаёт их в открытом виде. Я не показываю переключатели, которые ничего не делают.</p>' +
+      '<div class="kv"><span>Левая / правая / колесо</span><b>по умолчанию</b></div>' +
+      '<div class="kv"><span>Боковые кнопки</span><b>как в прошивке</b></div>' +
+      '<div class="kv"><span>Макросы</span><b>только в фирменной утилите</b></div>' +
+    '</section>';
+  } else if(mouseTab === 'extra'){
+    body = '<section class="card">' +
+      '<div class="card-title"><span class="dot"></span>Дополнительно<span class="r">диагностика</span></div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+        '<button class="btn sm" id="mouseDiag">Диагностика HID++</button>' +
+        '<button class="btn sm" data-act="hid-read">Перечитать устройство</button>' +
+      '</div>' +
+      '<div class="kv" style="margin-top:12px"><span>Драйвер</span><b>WebHID · HID++ 2.0</b></div>' +
+      '<div class="kv"><span>VID / PID</span><b class="mono">' + hex4(DEVICES.mouse.vid) + ' / ' + hex4(DEVICES.mouse.pid) + '</b></div>' +
+      '<div class="kv"><span>Интерфейс</span><b class="mono">' + (transports.mouse && transports.mouse.channel || 'HID++') + '</b></div>' +
+      '<p class="sub" style="margin-top:10px">Motion Sync и Angle Snap хранятся в профиле браузера; DPI, частота опроса и LOD пишутся в сенсор.</p>' +
+    '</section>';
+  } else {
+    body = '<section class="card">' +
+      '<div class="card-title"><span class="dot"></span>Профили<span class="r">в браузере</span></div>' +
+      '<p class="sub">Встроенные профили мыши (onboard) переключаются в Host-режиме через 0x8100; редактировать их содержимое через WebHID нельзя. Настройки текущего экрана можно сохранить кнопкой «Применить и сохранить» — они вернутся при следующем подключении.</p>' +
+      '<div class="kv"><span>0x8100 режим</span><b>' + (transports.mouse && transports.mouse.caps && transports.mouse.caps.mode != null ? (transports.mouse.caps.mode === 2 ? 'Host' : 'Onboard') : '—') + '</b></div>' +
+      '<div class="kv"><span>Сохранено в браузере</span><b>' + (S.saved.mouse ? 'да' : 'нет') + '</b></div>' +
+      '<button class="btn sm primary" id="btnSave2" style="margin-top:10px">Сохранить настройки</button>' +
+    '</section>';
+  }
   return '<div class="vhead">' +
       '<span class="vhead-art">' + deviceArt('mouse') + '</span>' +
-      '<div><h2>' + esc(deviceTitle('mouse')) + '</h2><p>Беспроводная игровая мышь · HID++ 2.0 · заряд, DPI и частота опроса с устройства</p></div>' +
+      '<div><h2>' + esc(deviceTitle('mouse')) + '</h2><p>' + vendorLabel(DEVICES.mouse) + ' · Мышь · HID++ 2.0 · ' + (hidConnected('mouse') ? 'подключено' : 'не подключено') + '</p></div>' +
       '<div class="chips"><span class="chip">' + hex4(DEVICES.mouse.vid) + ' : ' + hex4(DEVICES.mouse.pid) + '</span>' + devChip('mouse') + mouseCapsChips() + '</div>' +
     '</div>' +
-    '<div class="m-grid">' +
-      '<section class="card">' +
-        '<div class="card-title"><span class="dot"></span>Рендер устройства<span class="r">G PRO X</span></div>' +
-        '<div class="stage">' + mouseSVG(d.activeDpi) +
-          '<div class="hud">SENSOR · HERO 2</div><div class="hud right" id="hudDpi">' + p + ' DPI</div>' +
-        '</div>' +
-        '<div class="meta3">' +
-          '<div class="mm"><b id="mDpi">' + p + '<span class="u"> DPI</span></b><small id="mProf">Профиль P' + (d.activeDpi + 1) + '</small></div>' +
-          '<div class="mm"><b id="mPoll">' + d.polling + '<span class="u"> Гц</span></b><small id="mLate">' + fmtLatency(d.polling) + '</small></div>' +
-          '<div class="mm"><b id="mSync">' + (d.motionSync ? 'ON' : 'OFF') + '</b><small>Motion Sync</small></div>' +
-        '</div>' +
-      '</section>' +
-      '<div class="stack">' +
-        batteryCard('mouse') +
-        dpiCard(d) +
-        '<div class="k-grid" style="grid-template-columns:1fr 1fr">' + pollingCard(d) + togglesCard(d) + '</div>' +
-      '</div>' +
-    '</div>';
+    mouseTabBar() + body;
 }
 
 function updateMouseUI(){
@@ -5045,6 +5102,12 @@ document.addEventListener('click', ev => {
 
   const homeBtn = ev.target.closest('[data-home]');
   if(homeBtn){ goHome(); return; }
+
+  const mtab = ev.target.closest('[data-mtab]');
+  if(mtab){ mouseTab = mtab.dataset.mtab; renderView(); return; }
+
+  if(ev.target.closest('#mouseDiag')){ openDiagModal(); return; }
+  if(ev.target.closest('#btnSave2')){ saveCurrent(); return; }
 
   const resetCustom = ev.target.closest('[data-custom-reset]');
   if(resetCustom){
