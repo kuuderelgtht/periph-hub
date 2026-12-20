@@ -4283,6 +4283,15 @@ function emptyView(){
 
 function deviceKind(k){
   if(k === 'mouse' || k === 'kb' || k === 'hs') return k;
+  const t = transports[k];
+  const dev = (t && t.device) || (DEVICES[k] && DEVICES[k].dev);
+  const cols = (dev && dev.collections) || [];
+  const has = (up, u) => cols.some(c => c.usagePage === up && (u == null || c.usage === u));
+  // У составных устройств несколько коллекций: мышь часто притворяется клавиатурой
+  // из-за макросов, поэтому приоритет у мыши, потом клавиатура, потом аудио.
+  if(has(0x01, 0x02)) return 'mouse';
+  if(has(0x0C) || has(0x0B)) return 'hs';
+  if(has(0x01, 0x06) || has(0x01, 0x07)) return 'kb';
   return 'generic';
 }
 
@@ -4318,9 +4327,10 @@ function vendorLabel(m){
 }
 
 function typeLabel(k){
-  if(k === 'mouse') return 'Мышь';
-  if(k === 'kb') return 'Клавиатура';
-  if(k === 'hs') return 'Наушники';
+  const kind = deviceKind(k);
+  if(kind === 'mouse') return 'Мышь';
+  if(kind === 'kb') return 'Клавиатура';
+  if(kind === 'hs') return 'Наушники';
   return 'HID-устройство';
 }
 
