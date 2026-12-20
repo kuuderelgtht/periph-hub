@@ -4296,11 +4296,13 @@ function deviceKind(k){
   const dev = (t && t.device) || (DEVICES[k] && DEVICES[k].dev);
   const cols = (dev && dev.collections) || [];
   const has = (up, u) => cols.some(c => c.usagePage === up && (u == null || c.usage === u));
-  // У составных устройств несколько коллекций: мышь часто притворяется клавиатурой
-  // из-за макросов, поэтому приоритет у мыши, потом клавиатура, потом аудио.
+  const nm = String((DEVICES[k] && DEVICES[k].name) || '').toLowerCase();
+  // У составных устройств много коллекций: мышь/клавиатура важнее аудио,
+  // а «ресивер» без мышиных коллекций не должен выглядеть как наушники.
   if(has(0x01, 0x02)) return 'mouse';
-  if(has(0x0C) || has(0x0B)) return 'hs';
   if(has(0x01, 0x06) || has(0x01, 0x07)) return 'kb';
+  if(/receiver|донгл|dongle|usb/.test(nm)) return 'generic';
+  if(has(0x0C) || has(0x0B)) return 'hs';
   return 'generic';
 }
 
