@@ -1102,7 +1102,7 @@ function ensureDeviceState(key){
     d.source = '—'; d.updated = null;
   }
   S.devices[key] = d;
-  const vp = hex4(DEVICES[key].vid) + ':' + hex4(DEVICES[key].pid);
+  const vp = hex4(DEVICES[key].vid).slice(2) + ':' + hex4(DEVICES[key].pid).slice(2);
   if(VERIFIED_NAMES[vp] && !DEVICES[key].fullName) DEVICES[key].fullName = VERIFIED_NAMES[vp];
   learnDevice(key);
   return d;
@@ -4392,7 +4392,7 @@ function deviceArt(k){
   const d = S.devices[k];
   if(d && d.photo) return '<img class="dev-photo" src="' + d.photo + '" alt="">';
   const m = DEVICES[k];
-  const vp = m ? hex4(m.vid) + ':' + hex4(m.pid) : '';
+  const vp = m ? hex4(m.vid).slice(2) + ':' + hex4(m.pid).slice(2) : '';
   if(vp && DEVICE_PHOTOS[vp]) return '<img class="dev-photo" src="' + DEVICE_PHOTOS[vp] + '" alt="">';
   return deviceArtSvg(deviceKind(k));
 }
