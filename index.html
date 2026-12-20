@@ -2969,7 +2969,6 @@ function dpiCard(d){
       d.dpi.map((v, i) =>
         '<div class="dpi-row' + (i === d.activeDpi ? ' a' : '') + '" data-dpi="' + i + '" role="button" tabindex="0" aria-label="Профиль DPI P' + (i + 1) + '">' +
           '<span class="tag">P' + (i + 1) + '</span>' +
-          '<input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + clamp(v, min, max) + '" data-dpirange="' + i + '" aria-label="DPI профиль ' + (i + 1) + '">' +
           '<span class="val"><input type="number" class="dpi-num" data-dpinum="' + i + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + clamp(v, min, max) + '" aria-label="DPI числом, профиль ' + (i + 1) + '"><small>DPI</small></span>' +
         '</div>'
       ).join('') +
