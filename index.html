@@ -727,6 +727,8 @@ input[type="range"]::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(0,229,255,.1
 .sum b{font:600 22px/1 var(--sans);color:#E9EDF4}
 .sum b i{font:500 10px/1 var(--mono);font-style:normal;color:#7C889C;margin-left:4px}
 .sum small{font-size:10px;color:#6E7B90}
+.dpi-num{width:66px;padding:4px 6px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:#05070A;color:#D6DCE7;font:600 12px/1.2 var(--mono);text-align:right;outline:none}
+.dpi-num:focus{border-color:rgba(0,229,255,.55);box-shadow:0 0 0 3px rgba(0,229,255,.12)}
 @media (max-width:900px){ .sum3{grid-template-columns:1fr} }
 </style>
 </head>
@@ -2968,7 +2970,7 @@ function dpiCard(d){
         '<div class="dpi-row' + (i === d.activeDpi ? ' a' : '') + '" data-dpi="' + i + '" role="button" tabindex="0" aria-label="Профиль DPI P' + (i + 1) + '">' +
           '<span class="tag">P' + (i + 1) + '</span>' +
           '<input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + clamp(v, min, max) + '" data-dpirange="' + i + '" aria-label="DPI профиль ' + (i + 1) + '">' +
-          '<span class="val">' + v + '<small>DPI</small></span>' +
+          '<span class="val"><input type="number" class="dpi-num" data-dpinum="' + i + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + clamp(v, min, max) + '" aria-label="DPI числом, профиль ' + (i + 1) + '"><small>DPI</small></span>' +
         '</div>'
       ).join('') +
     '</div>' +
@@ -3104,6 +3106,15 @@ function updateMouseUI(){
   set('mPoll', d.polling + ' Гц');
   set('mLate', fmtLatency(d.polling));
   set('mSync', d.motionSync ? 'ON' : 'OFF');
+  // Слайдер и числовое поле DPI держим синхронными (поле не трогаем, пока в нём печатают).
+  $$('[data-dpinum]').forEach(inp => {
+    const i = Number(inp.dataset.dpinum);
+    if(document.activeElement !== inp) inp.value = String(d.dpi[i]);
+  });
+  $$('[data-dpirange]').forEach(rg => {
+    const i = Number(rg.dataset.dpirange);
+    if(document.activeElement !== rg) rg.value = String(d.dpi[i]);
+  });
   set('mSyncTv', d.motionSync ? 'включено' : 'выключено');
   set('aSnapTv', d.angleSnap ? 'включено' : 'выключено');
   set('lodVal', d.lod + (caps && caps.dpiKind === '0x2202' && caps.dpiFeature ? ' · сенсор' : ' · локально'));
@@ -5368,6 +5379,21 @@ document.addEventListener('input', ev => {
 
 document.addEventListener('change', ev => {
   const t = ev.target;
+
+  if(t.matches('[data-dpinum]')){
+    const d = S.devices.mouse;
+    const i = clamp(Number(t.dataset.dpinum) || 0, 0, 4);
+    const tc = transports.mouse;
+    const caps = (isHidOpen(tc) && tc.caps && tc.caps.ready && tc.caps.dpiFeature) ? tc.caps : null;
+    const v = normalizeDpi(caps, Number(t.value));
+    d.dpi[i] = v;
+    t.value = String(v);
+    markDirty();
+    updateMouseUI();
+    log('info', 'DPI P' + (i + 1) + ' ← ' + v + (i === d.activeDpi && caps ? ' → запись в мышь' : ''));
+    if(i === d.activeDpi) scheduleMouseDpiWrite(0);
+    return;
+  }
 
   if(t.matches('[data-dpirange]')){
     const d = S.devices.mouse;
