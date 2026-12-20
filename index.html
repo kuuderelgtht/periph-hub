@@ -1640,8 +1640,9 @@ async function hidFeatureIndex(t, idx, fid, timeout){
   return info.index;
 }
 
-// Полное имя модели: HID++ 2.0 Device Name 0x0005 (fn0 — длина, fn1 — строка ASCII).
-// productName от Chrome часто короткий («USB Receiver»), а устройство знает своё.
+// Полное имя модели: HID++ 2.0 Device Name 0x0005. fn0 отдаёт длину строки,
+// fn1 принимает СМЕЩЕНИЕ и возвращает до 16 байт имени (проверено на C547:
+// смещение 16 → " 2 SE", полное имя "PRO X SUPERLIGHT 2 SE").
 async function readDeviceFullName(t, idx){
   try{
     const info = await hidFeatureInfo(t, idx, 0x0005, 1400);
@@ -1649,9 +1650,12 @@ async function readDeviceFullName(t, idx){
     const c = await hidppCall(t, {devIdx:idx, feature:info.index, fn:0, params:[], label:'DeviceName getCount', timeout:1400, optional:true});
     const len = c[0] || 0;
     if(!len || len > 64) return null;
-    const r = await hidppCall(t, {devIdx:idx, feature:info.index, fn:1, params:[len], label:'DeviceName getName', timeout:1400, optional:true});
-    const name = r.slice(0, len).map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : '').join('').replace(/\s+/g, ' ').trim();
-    return name || null;
+    let name = '';
+    for(let off = 0; off < len; off += 16){
+      const r = await hidppCall(t, {devIdx:idx, feature:info.index, fn:1, params:[off], label:'DeviceName getName@' + off, timeout:1400, optional:true});
+      name += r.slice(0, Math.min(16, len - off)).map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : '').join('');
+    }
+    return name.replace(/\s+/g, ' ').trim() || null;
   }catch(e){ return null; }
 }
 
